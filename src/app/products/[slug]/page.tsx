@@ -17,7 +17,6 @@ import {
   allProductSlugs,
   commerce,
   defaultVariant,
-  getProduct,
   isPurchasable,
 } from "@/lib/catalog"
 import { howToAsList, howToParagraph, howToSteps } from "@/lib/catalog/howTo"
@@ -43,25 +42,34 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
-  const product = getProduct((await params).slug)
+  // Live, so the shared image and price are the dashboard's, as on the page.
+  const product = await liveProduct((await params).slug)
   if (!product) return {}
+  const images = product.images.map((i) => ({ url: absolute(i.src), width: i.width, height: i.height }))
   return {
     title: product.seo.title,
     description: product.seo.description,
     alternates: { canonical: product.seo.canonical },
+    // No `type` here: og:type is "product", written in the page below with
+    // the price tags, which Next's openGraph field has no product type for.
     openGraph: {
       title: product.seo.title,
       description: product.seo.description,
       url: product.seo.canonical,
-      type: "website",
-      images: product.images.map((i) => ({
-        url: i.src,
-        width: i.width,
-        height: i.height,
-      })),
+      siteName: site.name,
+      images,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: product.seo.title,
+      description: product.seo.description,
+      images: images.map((i) => i.url),
     },
   }
 }
+
+/** Image srcs are either site paths or full Cloudinary URLs from the dashboard. */
+const absolute = (src: string) => (/^https?:\/\//.test(src) ? src : `${site.url}${src}`)
 
 export default async function ProductPage({
   params,
@@ -108,7 +116,7 @@ export default async function ProductPage({
     name: `${product.brand} ${product.name}`,
     sku: variant.sku,
     description: product.seo.description,
-    image: product.images.map((i) => `${site.url}${i.src}`),
+    image: product.images.map((i) => absolute(i.src)),
     brand: { "@type": "Brand", name: product.brand },
     category: product.category.label,
     // One offer per priced size. Unpriced variants are omitted rather than
@@ -141,8 +149,31 @@ export default async function ProductPage({
     })),
   }
 
+  /**
+   * Product tags for link previews and for Instagram's "Add products", which
+   * accepts a URL only when the page says it is a product and gives its
+   * price. React places these <meta> elements in the document head.
+   */
+  const shareVariant = variant.price !== null ? variant : product.variants.find((v) => v.price !== null)
+  const productMeta = shareVariant?.price != null ? (
+    <>
+      <meta property="og:type" content="product" />
+      <meta property="og:price:amount" content={shareVariant.price.toFixed(2)} />
+      <meta property="og:price:currency" content="INR" />
+      <meta property="product:price:amount" content={shareVariant.price.toFixed(2)} />
+      <meta property="product:price:currency" content="INR" />
+      <meta property="product:availability" content={purchasable ? "in stock" : "out of stock"} />
+      <meta property="product:condition" content="new" />
+      <meta property="product:brand" content={product.brand} />
+      <meta property="product:retailer_item_id" content={shareVariant.sku} />
+    </>
+  ) : (
+    <meta property="og:type" content="product" />
+  )
+
   return (
     <>
+      {productMeta}
       <JsonLd data={productSchema} />
       <JsonLd data={breadcrumbSchema} />
       {commerce.emitFaqSchema && product.faqs.length ? (
