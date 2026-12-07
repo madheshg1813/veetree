@@ -36,7 +36,7 @@ const cinzel = Cinzel({
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID?.trim()
 
 /** The home page's title, in search results and on shared links alike. */
-const HOME_TITLE = `${site.name} - Natural Skin & Hair Care - Rooted in tradition, Backed by science`
+const HOME_TITLE = `${site.name} - Natural Personal Care | Natural Skincare & Haircare Products`
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),

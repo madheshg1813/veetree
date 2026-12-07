@@ -73,7 +73,15 @@ const doc = (): LegalDoc => ({
   ],
 })
 
-export const metadata: Metadata = legalMetadata(doc())
+/** The search-result title; the page itself keeps the heading "About Us". */
+const ABOUT_TITLE = "About Veetree - Natural Personal Care, Made in Chennai"
+
+const base = legalMetadata(doc())
+export const metadata: Metadata = {
+  ...base,
+  title: ABOUT_TITLE,
+  openGraph: { ...base.openGraph, title: ABOUT_TITLE },
+}
 
 export default function AboutPage() {
   return <LegalPage doc={doc()} />
