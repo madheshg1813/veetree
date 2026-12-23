@@ -5,10 +5,11 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { formatPrice } from "@/lib/catalog"
 import { mrpFor } from "@/lib/catalog/pricing"
-import { cartKey, useCoupon } from "@/lib/cart/coupon"
+import { useCoupon } from "@/lib/cart/coupon"
 import { closeCartDrawer, useCartDrawerOpen } from "@/lib/cart/drawer"
-import { useOffers, type Milestone, type Offers } from "@/lib/cart/useOffers"
-import { MAX_QTY, useCart, type CartLine } from "@/lib/cart/useCart"
+import { couponGivesFreeShipping, useOffers, type Milestone } from "@/lib/cart/useOffers"
+import { usePricedCoupons } from "@/lib/cart/usePricedCoupons"
+import { MAX_QTY, useCart } from "@/lib/cart/useCart"
 
 /**
  * The slide-in cart, in the style of the Shopflo carts the client pointed to:
@@ -43,42 +44,6 @@ export function CartDrawer() {
       {open ? <CartPanel mode="drawer" /> : null}
     </dialog>
   )
-}
-
-interface PricedCoupon {
-  code: string
-  title: string
-  description: string
-  discount: number | null
-}
-
-/**
- * Advertised coupons priced against this cart by Medusa, refreshed when the
- * cart changes. Empty until the dashboard lists some.
- */
-function usePricedCoupons(lines: readonly CartLine[], offers: Offers) {
-  const [priced, setPriced] = useState<PricedCoupon[]>([])
-  const key = cartKey(lines)
-  const hasCoupons = offers.coupons.length > 0
-  useEffect(() => {
-    if (!hasCoupons || lines.length === 0) return
-    let cancelled = false
-    const timer = window.setTimeout(() => {
-      fetch("/api/cart/coupons", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lines: lines.map((l) => ({ slug: l.product.slug, size: l.variant.size, qty: l.qty })),
-        }),
-      })
-        .then((r) => (r.ok ? r.json() : { coupons: [] }))
-        .then((d: { coupons?: PricedCoupon[] }) => { if (!cancelled) setPriced(d.coupons ?? []) })
-        .catch(() => {})
-    }, 400)
-    return () => { cancelled = true; window.clearTimeout(timer) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on cart contents
-  }, [key, hasCoupons])
-  return hasCoupons && lines.length > 0 ? priced : []
 }
 
 export function CartPanel({ mode }: { mode: "drawer" | "page" }) {
@@ -243,7 +208,10 @@ export function CartPanel({ mode }: { mode: "drawer" | "page" }) {
                 <strong>
                   {discount > 0 ? `You save ${formatPrice(discount)}` : "Coupon applied"}
                 </strong>
-                <span>with &lsquo;{coupon.code}&rsquo;</span>
+                <span>
+                  with &lsquo;{coupon.code}&rsquo;
+                  {couponGivesFreeShipping(offers, coupon.code) ? " + free delivery" : ""}
+                </span>
               </div>
               <button type="button" className="coffer__btn coffer__btn--ghost" onClick={removeCoupon}>
                 Remove
@@ -290,7 +258,7 @@ export function CartPanel({ mode }: { mode: "drawer" | "page" }) {
                           <em>
                             {usable
                               ? c.discount && c.discount > 0
-                                ? `Save ${formatPrice(c.discount)} on this cart`
+                                ? `Save ${formatPrice(c.discount)} on this cart${c.freeShipping ? " + free delivery" : ""}`
                                 : "Applies to this cart"
                               : "Not applicable to this cart yet"}
                           </em>

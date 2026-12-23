@@ -39,6 +39,12 @@ export interface PublicCoupon {
   readonly code: string
   readonly title: string
   readonly description: string
+  /**
+   * The dashboard's "Also free shipping" tick: the code takes off delivery as
+   * well as its own discount. Medusa applies both at Pay now; this only lets
+   * the summary show delivery as free beforehand.
+   */
+  readonly freeShipping: boolean
 }
 
 export interface CartOffers {
@@ -68,8 +74,8 @@ const DEMO: CartOffers = {
     { amount: 1499, label: "Freebie", kind: "gift" },
   ],
   coupons: [
-    { code: "DIWALI20", title: "20% off everything", description: "Diwali sale, this week only" },
-    { code: "FIRST100", title: "₹100 off your first order", description: "On orders above ₹999" },
+    { code: "DIWALI20", title: "20% off everything", description: "Diwali sale, this week only", freeShipping: true },
+    { code: "FIRST100", title: "₹100 off your first order", description: "On orders above ₹999", freeShipping: false },
   ],
 }
 
@@ -108,7 +114,12 @@ export async function fetchCartOffers(): Promise<CartOffers> {
         const code = text(c?.code, 40)
         if (!code || seen.has(code.toUpperCase())) return null
         seen.add(code.toUpperCase())
-        return { code, title: text(c?.title, 60), description: text(c?.description, 160) }
+        return {
+          code,
+          title: text(c?.title, 60),
+          description: text(c?.description, 160),
+          freeShipping: c?.freeShipping === true,
+        }
       })
       .filter((c): c is PublicCoupon => c !== null)
       .slice(0, MAX_COUPONS)

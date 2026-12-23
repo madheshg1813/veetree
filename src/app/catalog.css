@@ -723,6 +723,9 @@
 }
 .ck__coupon-tag button{font-size:1.1rem;line-height:1;color:var(--ink-50);background:none;border:0;cursor:pointer;padding:0 .2rem;}
 .ck__coupon-tag button:hover{color:var(--forest-900);}
+/* The dashboard's advertised coupons, under the discount code box. */
+.ck__offers{margin-top:.9rem;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff;}
+.ck__offers-title{padding:.7rem 1rem;font-size:.8rem;font-weight:600;color:var(--forest-900);}
 .ck__disc dd{color:var(--forest-800);font-weight:600;}
 .ck__sums{display:grid;gap:.55rem;margin-top:1.6rem;}
 .ck__sums > div{display:flex;justify-content:space-between;gap:1rem;font-size:.9rem;color:var(--ink-70);}

@@ -18,7 +18,8 @@ import {
 } from "@/lib/checkout/types"
 import { useAccount } from "@/lib/account/useAccount"
 import { setCoupon, useCoupon } from "@/lib/cart/coupon"
-import { freeShippingReached, useOffers } from "@/lib/cart/useOffers"
+import { couponGivesFreeShipping, freeShippingReached, useOffers } from "@/lib/cart/useOffers"
+import { usePricedCoupons } from "@/lib/cart/usePricedCoupons"
 import { AuthPanel } from "@/components/account/AuthPanel"
 import { policy } from "@/lib/legal/business"
 
@@ -122,12 +123,18 @@ export function CheckoutView() {
   }
 
   const offers = useOffers()
+  const priced = usePricedCoupons(lines, offers)
 
   const discount = Math.min(coupon?.discount ?? 0, totals.total)
   const quoted = quoteShipping(lines, details.state, rates)
-  // A free-shipping milestone from the dashboard. Medusa's shipping option has
-  // to carry the same rule, since its price is what is charged.
-  const shipping = freeShippingReached(offers, totals.total - discount) ? { ...quoted, fee: 0 } : quoted
+  // Free when the cart reaches the dashboard's free-shipping milestone (the
+  // shipping options carry the same rule, since their price is what is
+  // charged), or when the applied coupon also takes off delivery (Medusa's
+  // COUPON-FREE-SHIPPING promotion does that at Pay now).
+  const freeDelivery =
+    freeShippingReached(offers, totals.total - discount) ||
+    couponGivesFreeShipping(offers, coupon?.code)
+  const shipping = freeDelivery ? { ...quoted, fee: 0 } : quoted
   const toPay = totals.total - discount + (shipping.known ? shipping.fee : 0)
 
   const set = (key: keyof DeliveryDetails, value: string) => {
@@ -362,6 +369,41 @@ export function CheckoutView() {
           <p className="ck__coupon-err" id={`coupon-${where}-err`} role="alert">
             {couponError}
           </p>
+        ) : null}
+        {priced.length > 0 ? (
+          <div className="ck__offers">
+            <p className="ck__offers-title">Available coupons</p>
+            <ul className="coffer__list">
+              {priced.map((c) => {
+                const usable = c.discount !== null
+                const isApplied = coupon?.code.toUpperCase() === c.code.toUpperCase()
+                return (
+                  <li key={c.code} className={usable ? undefined : "is-off"}>
+                    <div>
+                      <code>{c.code}</code>
+                      {c.title ? <strong>{c.title}</strong> : null}
+                      {c.description ? <span>{c.description}</span> : null}
+                      <em>
+                        {usable
+                          ? c.discount && c.discount > 0
+                            ? `Save ${formatPrice(c.discount)} on this order${c.freeShipping ? " + free delivery" : ""}`
+                            : "Applies to this order"
+                          : "Not applicable to this order yet"}
+                      </em>
+                    </div>
+                    <button
+                      type="button"
+                      className="coffer__btn"
+                      disabled={!usable || couponBusy || isApplied}
+                      onClick={() => void applyCoupon(c.code)}
+                    >
+                      {isApplied ? "Applied" : "Apply"}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
         ) : null}
         {coupon ? (
           <p className="ck__coupon-tag">

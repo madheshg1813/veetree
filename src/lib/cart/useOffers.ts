@@ -21,7 +21,7 @@ export interface Suggestion {
 export interface Offers {
   readonly announcement: string | null
   readonly milestones: readonly Milestone[]
-  readonly coupons: readonly { code: string; title: string; description: string }[]
+  readonly coupons: readonly { code: string; title: string; description: string; freeShipping: boolean }[]
   readonly suggestions: readonly Suggestion[]
 }
 
@@ -56,3 +56,12 @@ export function useOffers(): Offers {
 /** Whether the cart value reaches a free-shipping milestone. */
 export const freeShippingReached = (offers: Offers, value: number) =>
   offers.milestones.some((m) => m.kind === "shipping" && value >= m.amount)
+
+/**
+ * Whether the applied code is one the dashboard ticked "Also free shipping"
+ * on. An applied code has already passed Medusa's check (minimum spend and
+ * the rest), and Medusa's free delivery follows the same conditions.
+ */
+export const couponGivesFreeShipping = (offers: Offers, code: string | null | undefined) =>
+  Boolean(code) &&
+  offers.coupons.some((c) => c.freeShipping && c.code.toUpperCase() === code!.toUpperCase())
